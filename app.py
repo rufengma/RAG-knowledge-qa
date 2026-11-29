@@ -13,6 +13,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from src.chat_export import history_to_jsonl  # noqa: E402
 from src.config import settings  # noqa: E402
 from src.embeddings import make_embedding_client  # noqa: E402
 from src.ingest import chunk_documents, load_documents  # noqa: E402
@@ -74,9 +75,16 @@ with st.sidebar:
         meta = VectorStore.load(settings.index_dir, embedding_model_name())
         st.caption(f"Current index: {len(meta)} chunks")
 
-    if st.session_state.get("history") and st.button("Clear chat history"):
-        st.session_state.history = []
-        st.rerun()
+    if st.session_state.get("history"):
+        st.download_button(
+            "Export chat history (JSONL)",
+            data=history_to_jsonl(st.session_state.history),
+            file_name="chat_history.jsonl",
+            mime="application/jsonl",
+        )
+        if st.button("Clear chat history"):
+            st.session_state.history = []
+            st.rerun()
 
 # --- Main: chat -----------------------------------------------------------
 if not settings.openai_api_key:

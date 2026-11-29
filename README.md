@@ -95,7 +95,10 @@ a chat interface on top:
 3. **Ask a follow-up** ("tell me more about it", "what about chunking?") —
    the last few turns are passed along as context so follow-ups resolve
    references, while every factual claim still has to come from the retrieved
-   sources. **Clear chat history** in the sidebar starts a fresh conversation.
+   sources. **Clear chat history** in the sidebar starts a fresh conversation;
+   **Export chat history (JSONL)** downloads the conversation as one JSON
+   object per turn (question, answer, cited sources with scores), so it can be
+   reviewed later or fed back into the golden-set eval.
 
 Sample run over the bundled sample docs (same question, CLI form):
 
@@ -309,8 +312,9 @@ difference may be within noise.
 │   ├── qa.py           # RAG chain: cited answers + "I don't know" fallback
 │   ├── prompts.py      # system prompt + prompt assembly (history, sources)
 │   ├── usage.py        # per-query token/latency JSONL logging (USAGE_LOG)
+│   ├── chat_export.py  # chat-history -> JSONL export (one object per turn)
 │   └── eval.py         # golden-set eval: retrieval metrics + LLM judge
-├── tests/              # pytest suites: ingest / eval / usage / config / hyde / qa
+├── tests/              # pytest suites: ingest / eval / usage / config / hyde / qa / chat_export
 ├── data/
 │   ├── sample_docs/    # 4 short markdown docs so the demo works out of the box
 │   └── index/          # built FAISS index (gitignored)
