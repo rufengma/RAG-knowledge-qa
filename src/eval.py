@@ -82,15 +82,32 @@ def retrieval_metrics(
     return results
 
 
-def judge_faithfulness(question: str, answer: str, sources_text: str) -> str:
-    """LLM-as-judge: is the answer supported by the sources? Needs API key."""
+def resolve_judge_model(cli_value: str | None = None) -> str:
+    """Which model the LLM judge uses: explicit --judge-model wins, then
+    the JUDGE_MODEL env var, then the answer model (LLM_MODEL). Pure
+    function so the precedence is unit-testable without touching the
+    environment (except JUDGE_MODEL itself)."""
+    import os
+
+    return cli_value or os.environ.get("JUDGE_MODEL") or settings.llm_model
+
+
+def judge_faithfulness(
+    question: str, answer: str, sources_text: str, model: str | None = None
+) -> str:
+    """LLM-as-judge: is the answer supported by the sources? Needs API key.
+
+    `model` overrides the judge model for this call; when omitted it
+    resolves via resolve_judge_model() (CLI > JUDGE_MODEL env > LLM_MODEL).
+    """
     from openai import OpenAI
 
     if not settings.openai_api_key:
         raise ValueError("OPENAI_API_KEY is required for --judge")
+    judge_model = resolve_judge_model(model)
     client = OpenAI(api_key=settings.openai_api_key, base_url=settings.llm_base_url)
     resp = client.chat.completions.create(
-        model=settings.llm_model,
+        model=judge_model,
         messages=[{"role": "user", "content": JUDGE_PROMPT.format(sources=sources_text, answer=answer)}],
         temperature=0.0,
         max_tokens=10,
@@ -145,10 +162,15 @@ def _embedding_model_name() -> str:
     return settings.embedding_model if settings.embedding_provider == "local" else settings.openai_embedding_model
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Evaluate the RAG pipeline on the golden set.")
     parser.add_argument("--golden", default="eval/golden_qa.jsonl", help="Path to golden Q&A jsonl")
     parser.add_argument("--judge", action="store_true", help="Run LLM-as-judge faithfulness check (needs API key)")
+    parser.add_argument(
+        "--judge-model",
+        default=None,
+        help="Judge model for --judge (overrides JUDGE_MODEL env var, default: LLM_MODEL)",
+    )
     parser.add_argument("--top-k", type=int, nargs="+", default=[1, 3, 5], help="k values for the config table")
     parser.add_argument(
         "--strategy",
@@ -166,7 +188,11 @@ def main() -> None:
         action="store_true",
         help="Expand each query with a HyDE hypothetical answer passage (needs API key)",
     )
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> None:
+    args = build_parser().parse_args()
 
     settings.validate()
     golden = load_golden(Path(args.golden))
@@ -190,14 +216,15 @@ def main() -> None:
 
     # 2) Optional LLM-as-judge faithfulness on generated answers.
     if args.judge:
-        print("\n=== Faithfulness (LLM-as-judge) ===")
+        judge_model = resolve_judge_model(args.judge_model)
+        print(f"\n=== Faithfulness (LLM-as-judge, model={judge_model}) ===")
         retriever = Retriever(store, embedder, top_k=settings.top_k)
         supported, total = 0, 0
         for item in golden:
             retrieved = retriever.retrieve(item["question"])
             result = answer_question(item["question"], retrieved, settings)
             sources_text = "\n\n".join(r.chunk.text for r in result.sources)
-            verdict = judge_faithfulness(item["question"], result.answer, sources_text)
+            verdict = judge_faithfulness(item["question"], result.answer, sources_text, model=judge_model)
             total += 1
             supported += verdict == "SUPPORTED"
             print(f"[{verdict}] {item['question'][:70]}")

@@ -136,7 +136,7 @@ All flags, as shown by `python cli.py <command> --help`:
 | `ingest-url <url>` | — | Fetches one HTML or plain-text web page, strips it to text (scripts/styles dropped), and builds the FAISS index from it. The URL itself is stored as the chunk source, so citations point back to the page. |
 | `ask "<question>"` | `--rerank`, `--hyde` | Generates a cited answer (needs `OPENAI_API_KEY`). Without `--rerank` it uses the `RERANK` env setting; `--hyde` expands the query with a hypothetical answer passage first. |
 | `retrieve "<question>"` | `--top-k N`, `--strategy {dense,bm25,hybrid}`, `--rerank`, `--hyde` | Retrieval only; no LLM needed unless `--hyde` is on. `--top-k` overrides `TOP_K` (default 5); `--strategy` overrides `RETRIEVAL_STRATEGY` (default `dense`); `--rerank` forces cross-encoder reranking on. |
-| `python -m src.eval` | `--golden PATH`, `--judge`, `--top-k K [K …]`, `--strategy {dense,bm25,hybrid}`, `--rerank`, `--hyde` | Evaluates on the golden set (default `eval/golden_qa.jsonl`). `--judge` adds the LLM-as-judge faithfulness check (needs API key); `--top-k` sweeps several depths in one run; `--hyde` measures HyDE query expansion on the same metrics. |
+| `python -m src.eval` | `--golden PATH`, `--judge`, `--judge-model MODEL`, `--top-k K [K …]`, `--strategy {dense,bm25,hybrid}`, `--rerank`, `--hyde` | Evaluates on the golden set (default `eval/golden_qa.jsonl`). `--judge` adds the LLM-as-judge faithfulness check (needs API key); `--judge-model` picks the judge model, overriding `JUDGE_MODEL` / `LLM_MODEL` — use a stronger model than the answer model when you want a stricter verdict; `--top-k` sweeps several depths in one run; `--hyde` measures HyDE query expansion on the same metrics. |
 
 ```bash
 python cli.py ingest data/sample_docs
@@ -157,6 +157,7 @@ variables or a `.env` file (see `.env.example`):
 | `OPENAI_API_KEY` | — | Required for `ask`, the UI, `--judge`, and `--hyde`. Not needed for ingest/retrieval/eval. |
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | Any OpenAI-compatible endpoint (Ollama, vLLM, Together…) |
 | `LLM_MODEL` | `gpt-4o-mini` | Chat model for answer generation |
+| `JUDGE_MODEL` | *(empty)* | Chat model for the `--judge` faithfulness check; empty = reuse `LLM_MODEL` (a stronger model gives stricter verdicts) |
 | `EMBEDDING_PROVIDER` | `local` | `local` (sentence-transformers) or `openai` |
 | `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Local embedding model |
 | `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | Used when `EMBEDDING_PROVIDER=openai` |
@@ -199,6 +200,7 @@ labeled with the source file(s) a good retriever should surface.
 ```bash
 python -m src.eval                    # retrieval metrics only
 python -m src.eval --judge             # + LLM-as-judge faithfulness (needs API key)
+python -m src.eval --judge --judge-model gpt-4o   # stricter judge than the answer model
 python -m src.eval --top-k 1 3 5 10   # sweep retrieval depth
 ```
 

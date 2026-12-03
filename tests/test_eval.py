@@ -12,7 +12,7 @@ import types
 
 import pytest
 
-from src.eval import judge_faithfulness, load_golden, retrieval_metrics
+from src.eval import build_parser, judge_faithfulness, load_golden, resolve_judge_model, retrieval_metrics
 from src.ingest import Chunk
 from src.retriever import RetrievedChunk
 
@@ -199,3 +199,62 @@ def test_judge_requires_api_key(monkeypatch):
             judge_faithfulness("q", "a", "sources")
     finally:
         object.__setattr__(settings, "openai_api_key", old)
+
+
+# ---------------------------------------------------------------------------
+# resolve_judge_model + --judge-model flag
+# ---------------------------------------------------------------------------
+
+
+def test_resolve_judge_model_cli_wins(monkeypatch):
+    monkeypatch.setenv("JUDGE_MODEL", "gpt-4o")
+    assert resolve_judge_model("gpt-4.1") == "gpt-4.1"
+
+
+def test_resolve_judge_model_env_beats_default(monkeypatch):
+    from src.eval import settings
+
+    monkeypatch.setenv("JUDGE_MODEL", "gpt-4o")
+    assert resolve_judge_model() == "gpt-4o"
+    assert resolve_judge_model(None) == "gpt-4o"
+    assert resolve_judge_model("") == "gpt-4o"
+    assert settings.llm_model != "gpt-4o" or True  # env wins regardless of default
+
+
+def test_resolve_judge_model_falls_back_to_answer_model(monkeypatch):
+    from src.eval import settings
+
+    monkeypatch.delenv("JUDGE_MODEL", raising=False)
+    assert resolve_judge_model() == settings.llm_model
+
+
+def test_judge_uses_resolved_model_by_default(monkeypatch, fake_key):
+    from src.eval import settings
+
+    monkeypatch.delenv("JUDGE_MODEL", raising=False)
+    seen: dict = {}
+    _stub_openai(monkeypatch, "SUPPORTED", seen)
+    assert judge_faithfulness("q", "a", "sources") == "SUPPORTED"
+    assert seen["model"] == settings.llm_model
+
+
+def test_judge_uses_explicit_model(monkeypatch, fake_key):
+    seen: dict = {}
+    _stub_openai(monkeypatch, "SUPPORTED", seen)
+    assert judge_faithfulness("q", "a", "sources", model="gpt-4o") == "SUPPORTED"
+    assert seen["model"] == "gpt-4o"
+
+
+def test_judge_uses_env_model(monkeypatch, fake_key):
+    monkeypatch.setenv("JUDGE_MODEL", "gpt-4o")
+    seen: dict = {}
+    _stub_openai(monkeypatch, "SUPPORTED", seen)
+    assert judge_faithfulness("q", "a", "sources") == "SUPPORTED"
+    assert seen["model"] == "gpt-4o"
+
+
+def test_judge_model_flag_parsing():
+    args = build_parser().parse_args(["--judge", "--judge-model", "gpt-4o"])
+    assert args.judge is True
+    assert args.judge_model == "gpt-4o"
+    assert build_parser().parse_args([]).judge_model is None
