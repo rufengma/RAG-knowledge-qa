@@ -71,6 +71,26 @@ class OpenAIEmbeddingClient(EmbeddingClient):
         return self._dim
 
 
+def embed_in_batches(
+    client: EmbeddingClient, texts: list[str], batch_size: int = 32
+) -> np.ndarray:
+    """Embed texts in batches of at most `batch_size`, preserving order.
+
+    A single `embed()` call over a whole corpus can blow past the OpenAI
+    embeddings API's per-request input limit, and can spike memory for the
+    local model on a large ingest. Batching keeps each request small while
+    the concatenated result is identical to one big call.
+    """
+    if batch_size < 1:
+        raise ValueError(f"batch_size must be >= 1, got {batch_size!r}")
+    if not texts:
+        return client.embed([])
+    batches = [
+        client.embed(texts[i : i + batch_size]) for i in range(0, len(texts), batch_size)
+    ]
+    return np.concatenate(batches, axis=0)
+
+
 def make_embedding_client(
     provider: str = "local",
     model_name: str = "all-MiniLM-L6-v2",

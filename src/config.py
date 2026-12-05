@@ -56,6 +56,10 @@ class Settings:
     chunk_size: int = _getint("CHUNK_SIZE", 500)          # characters per chunk
     chunk_overlap: int = _getint("CHUNK_OVERLAP", 50)     # characters of overlap
     chunk_strategy: str = _getenv("CHUNK_STRATEGY", "fixed")  # "fixed" | "paragraph"
+    # Texts embedded per embedding call during ingest; smaller batches keep
+    # each OpenAI embeddings request under the per-request input limit and
+    # bound peak memory for the local model.
+    embed_batch_size: int = _getint("EMBED_BATCH_SIZE", 32)
 
     # --- Retrieval ---
     top_k: int = _getint("TOP_K", 5)
@@ -92,6 +96,8 @@ class Settings:
             raise ValueError(f"HYBRID_ALPHA must be in [0, 1], got {self.hybrid_alpha!r}")
         if self.rerank_candidates < 1:
             raise ValueError(f"RERANK_CANDIDATES must be >= 1, got {self.rerank_candidates!r}")
+        if self.embed_batch_size < 1:
+            raise ValueError(f"EMBED_BATCH_SIZE must be >= 1, got {self.embed_batch_size!r}")
 
 
 settings = Settings()

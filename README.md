@@ -161,6 +161,7 @@ variables or a `.env` file (see `.env.example`):
 | `EMBEDDING_PROVIDER` | `local` | `local` (sentence-transformers) or `openai` |
 | `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Local embedding model |
 | `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | Used when `EMBEDDING_PROVIDER=openai` |
+| `EMBED_BATCH_SIZE` | `32` | Texts per embedding call during ingest; smaller batches keep each OpenAI request under its per-request input limit and bound local-model memory |
 | `CHUNK_SIZE` | `500` | Characters per chunk |
 | `CHUNK_OVERLAP` | `50` | Overlap between consecutive chunks |
 | `CHUNK_STRATEGY` | `fixed` | `fixed` or `paragraph` |

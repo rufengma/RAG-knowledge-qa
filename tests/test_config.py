@@ -39,6 +39,7 @@ def test_defaults(fresh_config):
     assert s.rerank_candidates == 20
     assert s.usage_log == ""
     assert s.embedding_provider == "local"
+    assert s.embed_batch_size == 32
 
 
 def test_env_overrides(monkeypatch, fresh_config):
@@ -49,6 +50,7 @@ def test_env_overrides(monkeypatch, fresh_config):
     monkeypatch.setenv("RERANK", "true")
     monkeypatch.setenv("RERANK_CANDIDATES", "10")
     monkeypatch.setenv("USAGE_LOG", "logs/usage.jsonl")
+    monkeypatch.setenv("EMBED_BATCH_SIZE", "8")
     s = importlib.reload(fresh_config).Settings()
     assert s.chunk_size == 800
     assert s.chunk_overlap == 100
@@ -57,6 +59,7 @@ def test_env_overrides(monkeypatch, fresh_config):
     assert s.rerank is True
     assert s.rerank_candidates == 10
     assert s.usage_log == "logs/usage.jsonl"
+    assert s.embed_batch_size == 8
 
 
 def test_getint_rejects_garbage(monkeypatch):
@@ -116,6 +119,8 @@ def test_settings_is_frozen():
         {"hybrid_alpha": 1.1},
         {"rerank_candidates": 0},
         {"rerank_candidates": -5},
+        {"embed_batch_size": 0},
+        {"embed_batch_size": -3},
     ],
 )
 def test_validate_rejects_bad_values(kwargs):
@@ -127,3 +132,4 @@ def test_validate_boundary_alpha_and_candidates_ok():
     Settings(hybrid_alpha=0.0).validate()
     Settings(hybrid_alpha=1.0).validate()
     Settings(rerank_candidates=1).validate()
+    Settings(embed_batch_size=1).validate()

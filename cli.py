@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from src.config import settings  # noqa: E402
-from src.embeddings import make_embedding_client  # noqa: E402
+from src.embeddings import embed_in_batches, make_embedding_client  # noqa: E402
 from src.hyde import HyDEGenerator  # noqa: E402
 from src.ingest import chunk_documents, load_documents, load_url  # noqa: E402
 from src.qa import answer_question, format_result  # noqa: E402
@@ -49,8 +49,13 @@ def _build_index(docs, label: str) -> None:
           f"size={settings.chunk_size}, overlap={settings.chunk_overlap})")
 
     embedder = make_embedder()
-    print(f"Embedding with {settings.embedding_provider}:{embedding_model_name()} ...")
-    embeddings = embedder.embed([c.text for c in chunks])
+    print(
+        f"Embedding with {settings.embedding_provider}:{embedding_model_name()} "
+        f"(batch_size={settings.embed_batch_size}) ..."
+    )
+    embeddings = embed_in_batches(
+        embedder, [c.text for c in chunks], batch_size=settings.embed_batch_size
+    )
 
     store = VectorStore(dim=embeddings.shape[1], index_dir=settings.index_dir)
     store.add(chunks, embeddings)
